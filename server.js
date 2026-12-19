@@ -116,7 +116,8 @@ app.post("/api/auth/signup", authLimiter, async (req, res) => {
    if (count === 0) {
     const expected = process.env.OWNER_BOOTSTRAP_KEY || (process.env.NODE_ENV !== "production" ? "local-owner-setup-key" : "");
     const provided = String(req.body.ownerKey || "");
-    const valid = expected && provided.length === expected.length && crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
+    const providedBytes = Buffer.from(provided), expectedBytes = Buffer.from(expected);
+    const valid = expected && providedBytes.length === expectedBytes.length && crypto.timingSafeEqual(providedBytes, expectedBytes);
     if (!valid) throw Object.assign(new Error("برای ساخت اولین حساب مدیر، کد راه‌اندازی معتبر لازم است."), { code: "OWNER_BOOTSTRAP_REQUIRED" });
    }
    const info = db.prepare("INSERT INTO users(name,email,password_hash,role) VALUES(?,?,?,?)").run(name,email,hash,count === 0 ? "owner" : "member");
