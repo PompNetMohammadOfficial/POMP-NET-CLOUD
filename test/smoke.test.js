@@ -96,6 +96,18 @@ test("POMP NET CLOUD core API and free/no-fake-deploy policy", async () => {
     const projectsAfterLogin = await request("/api/projects");
     assert.equal(projectsAfterLogin.response.status, 200);
     assert.equal(projectsAfterLogin.body.projects.length, 1);
+
+    const memberSignup = await request("/api/auth/signup", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Member Test", email: "member@example.test", password: "another-long-test-password" })
+    });
+    assert.equal(memberSignup.response.status, 201);
+    assert.equal(memberSignup.body.user.role, "member");
+    const memberProjects = await request("/api/projects");
+    assert.equal(memberProjects.response.status, 200);
+    assert.equal(memberProjects.body.projects.length, 0);
+    const crossAccountDelete = await request(`/api/projects/${projectId}`, { method: "DELETE" });
+    assert.equal(crossAccountDelete.response.status, 404);
   } finally {
     child.kill("SIGTERM");
     await new Promise(resolve => child.once("exit", resolve));
