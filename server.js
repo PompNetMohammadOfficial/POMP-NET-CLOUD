@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS services (
 );
 `);
 
+app.disable("x-powered-by");
 app.set("trust proxy", 1);
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: "32kb" }));
@@ -69,8 +70,33 @@ function requireAuth(req, res, next) {
 function ownedProject(userId, projectId) {
  return db.prepare("SELECT * FROM projects WHERE id=? AND user_id=?").get(projectId, userId);
 }
+function startUserSession(req, res, user, status = 200) {
+ req.session.regenerate(err => {
+  if (err) return res.status(500).json({ error: "ساخت نشست امن ناموفق بود." });
+  req.session.userId = user.id;
+  res.status(status).json({ user: publicUser(user) });
+}
 
-app.get("/api/health", (req, res) => res.json({ ok: true, app: "POMP NET CLOUD", database: db.open ? "connected" : "disconnected" }));
+app.get("/api/health", (req, res) => {
+ try {
+  db.prepare("SELECT 1 AS ok").get();
+  res.json({ ok: true, app: "POMP NET CLOUD", database: "connected" });
+ } catch {
+  res.status(503).json({ ok: false, app: "POMP NET CLOUD", database: "disconnected" });
+ }
+});
+app.get("/api/capabilities", (req, res) => res.json({
+ product: "POMP NET CLOUD",
+ userAccess: "free_forever",
+ billing: false,
+ payments: false,
+ available: ["accounts", "projects", "service_records"],
+ providerBacked: {
+  deployments: false, managedDatabases: false, customDomains: false,
+  secrets: false, buildLogs: false, metrics: false, volumes: false
+ },
+ note: "زیرساخت ابری واقعی تا زمان اتصال و آزمایش آداپتور ارائه‌دهنده فعال نیست."
+}));
 app.get("/api/me", (req, res) => {
  if (!req.session.userId) return res.json({ user: null });
  const user = db.prepare("SELECT id,name,email,role,created_at FROM users WHERE id=?").get(req.session.userId);
@@ -79,26 +105,33 @@ app.get("/api/me", (req, res) => {
 app.post("/api/auth/signup", authLimiter, async (req, res) => {
  const name = clean(req.body.name), email = clean(req.body.email).toLowerCase(), password = String(req.body.password || "");
  if (name.length < 2 || name.length > 60) return res.status(400).json({ error: "نام باید بین ۲ تا ۶۰ حرف باشد." });
- if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "ایمیل معتبر وارد کنید." });
+ if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return res.status(400).json({ error: "ایمیل معتبر وارد کنید." });
  if (password.length < 10 || password.length > 200) return res.status(400).json({ error: "رمز عبور باید حداقل ۱۰ کاراکتر باشد." });
- if (db.prepare("SELECT id FROM users WHERE email=?").get(email)) return res.status(409).json({ error: "این ایمیل قبلاً ثبت شده است." });
  const hash = await bcrypt.hash(password, 12);
- const count = db.prepare("SELECT COUNT(*) AS n FROM users").get().n;
- const info = db.prepare("INSERT INTO users(name,email,password_hash,role) VALUES(?,?,?,?)").run(name,email,hash,count === 0 ? "owner" : "member");
- req.session.userId = Number(info.lastInsertRowid);
- res.status(201).json({ user: publicUser(db.prepare("SELECT * FROM users WHERE id=?").get(req.session.userId)) });
+ try {
+  const createUser = db.transaction(() => {
+   const count = db.prepare("SELECT COUNT(*) AS n FROM users").get().n;
+   const info = db.prepare("INSERT INTO users(name,email,password_hash,role) VALUES(?,?,?,?)").run(name,email,hash,count === 0 ? "owner" : "member");
+   return db.prepare("SELECT * FROM users WHERE id=?").get(Number(info.lastInsertRowid));
+  });
+  const user = createUser.immediate();
+  startUserSession(req, res, user, 201);
+ } catch (err) {
+  if (String(err.code || "").includes("SQLITE_CONSTRAINT")) return res.status(409).json({ error: "این ایمیل قبلاً ثبت شده است." });
+  throw err;
+ }
 });
 app.post("/api/auth/login", authLimiter, async (req, res) => {
  const email = clean(req.body.email).toLowerCase(), password = String(req.body.password || "");
  const user = db.prepare("SELECT * FROM users WHERE email=?").get(email);
  if (!user || !(await bcrypt.compare(password, user.password_hash))) return res.status(401).json({ error: "ایمیل یا رمز عبور اشتباه است." });
- req.session.regenerate(err => {
-  if (err) return res.status(500).json({ error: "ساخت نشست امن ناموفق بود." });
-  req.session.userId = user.id;
-  res.json({ user: publicUser(user) });
- });
+ startUserSession(req, res, user);
 });
-app.post("/api/auth/logout", (req, res) => req.session.destroy(() => res.json({ ok: true })));
+app.post("/api/auth/logout", (req, res) => req.session.destroy(err => {
+ if (err) return res.status(500).json({ error: "خروج ناموفق بود." });
+ res.clearCookie("pompnet.sid", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
+ res.json({ ok: true });
+}));
 
 app.get("/api/projects", requireAuth, (req,res) => {
  const projects = db.prepare("SELECT * FROM projects WHERE user_id=? ORDER BY id DESC").all(req.session.userId);
@@ -132,15 +165,14 @@ app.delete("/api/services/:id", requireAuth, (req,res) => {
  res.json({ ok: true });
 });
 
-// A real provider adapter is intentionally disabled until its API endpoint and credentials are configured.
-app.get("/api/integration/status", requireAuth, (req,res) => {
- const configured = Boolean(process.env.CLOUD_API_URL && process.env.CLOUD_API_TOKEN);
- res.json({ configured, provider: process.env.CLOUD_PROVIDER_LABEL || "Cloud provider", message: configured ? "اتصال تنظیم شده؛ سازگاری API باید بررسی شود." : "برای فعال‌سازی عملیات ابری، اتصال API و کلید محرمانه لازم است." });
-});
-app.post("/api/deploy/:serviceId", requireAuth, (req,res) => {
- if (!process.env.CLOUD_API_URL || !process.env.CLOUD_API_TOKEN) return res.status(503).json({ error: "اتصال زیرساخت ابری هنوز پیکربندی نشده است؛ هیچ Deployای انجام نشد." });
- res.status(501).json({ error: "آداپتور اختصاصی این ارائه‌دهنده هنوز پیاده‌سازی نشده است؛ عملیات اجرا نشد." });
-});
+// No fake infrastructure operations: this endpoint stays unavailable until a tested provider adapter exists.
+app.get("/api/integration/status", requireAuth, (req,res) => res.json({
+ configured: false, connected: false, provider: null,
+ message: "زیرساخت ابری هنوز متصل نشده است؛ هیچ Deploy یا منبعی ساخته نشده."
+}));
+app.post("/api/deploy/:serviceId", requireAuth, (req,res) => res.status(503).json({
+ error: "Deploy هنوز فعال نیست؛ آداپتور زیرساخت واقعی پیاده‌سازی و آزمایش نشده است."
+}));
 
 app.use(express.static(path.join(__dirname,"public")));
 app.get("*", (req,res) => res.sendFile(path.join(__dirname,"public","index.html")));
