@@ -234,7 +234,8 @@ app.post("/api/railway/projects/:id/services", requireAuth, async (req,res) => {
 });
 app.post("/api/deploy/:serviceId", requireAuth, async (req,res) => {
  const service = db.prepare("SELECT s.*,p.user_id,p.railway_project_id,p.railway_environment_id AS project_environment_id FROM services s JOIN projects p ON p.id=s.project_id WHERE s.id=? AND p.user_id=?").get(Number(req.params.serviceId),req.session.userId);
- if (!service || !service.railway_service_id) return res.status(404).json({ error: "سرویس متصل به زیرساخت پیدا نشد." });
+ if (!service) return res.status(404).json({ error: "سرویس پیدا نشد." });
+ if (!service.railway_service_id) return res.status(503).json({ error: "این رکورد هنوز به سرویس واقعی زیرساخت متصل نشده است؛ Deploy انجام نشد." });
  try {
   const result = await railway.deployService(service.railway_service_id,service.railway_environment_id || service.project_environment_id);
   res.status(202).json({ ok: true, deploymentId: result.deploymentId, message: "درخواست Deploy به زیرساخت ارسال شد؛ تکمیل Build و اجرای برنامه باید از وضعیت استقرار تأیید شود." });
