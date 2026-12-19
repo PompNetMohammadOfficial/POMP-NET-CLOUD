@@ -165,11 +165,16 @@ app.post("/api/projects", requireAuth, (req,res) => {
  const result = db.prepare("INSERT INTO projects(user_id,name,description) VALUES(?,?,?)").run(req.session.userId,name,description.slice(0,500));
  res.status(201).json({ project: db.prepare("SELECT * FROM projects WHERE id=?").get(result.lastInsertRowid) });
 });
-app.delete("/api/projects/:id", requireAuth, (req,res) => {
+app.delete("/api/projects/:id", requireAuth, async (req,res) => {
  const project = ownedProject(req.session.userId, Number(req.params.id));
  if (!project) return res.status(404).json({ error: "پروژه پیدا نشد." });
- db.prepare("DELETE FROM projects WHERE id=?").run(project.id);
- res.json({ ok: true });
+ try {
+  if (project.railway_project_id) await railway.deleteProject(project.railway_project_id);
+  db.prepare("DELETE FROM projects WHERE id=?").run(project.id);
+  res.json({ ok: true, providerDeleted: Boolean(project.railway_project_id) });
+ } catch (err) {
+  res.status(err.status || 502).json({ error: err.message, code: err.code || "RAILWAY_API_ERROR" });
+ }
 });
 app.post("/api/projects/:id/services", requireAuth, (req,res) => {
  const project = ownedProject(req.session.userId, Number(req.params.id));
@@ -180,14 +185,17 @@ app.post("/api/projects/:id/services", requireAuth, (req,res) => {
  const result = db.prepare("INSERT INTO services(project_id,name,kind) VALUES(?,?,?)").run(project.id,name,kind);
  res.status(201).json({ service: db.prepare("SELECT * FROM services WHERE id=?").get(result.lastInsertRowid) });
 });
-app.delete("/api/services/:id", requireAuth, (req,res) => {
- const service = db.prepare("SELECT s.* FROM services s JOIN projects p ON p.id=s.project_id WHERE s.id=? AND p.user_id=?").get(Number(req.params.id),req.session.userId);
+app.delete("/api/services/:id", requireAuth, async (req,res) => {
+ const service = db.prepare("SELECT s.*,p.user_id FROM services s JOIN projects p ON p.id=s.project_id WHERE s.id=? AND p.user_id=?").get(Number(req.params.id),req.session.userId);
  if (!service) return res.status(404).json({ error: "سرویس پیدا نشد." });
- db.prepare("DELETE FROM services WHERE id=?").run(service.id);
- res.json({ ok: true });
+ try {
+  if (service.railway_service_id) await railway.deleteService(service.railway_service_id);
+  db.prepare("DELETE FROM services WHERE id=?").run(service.id);
+  res.json({ ok: true, providerDeleted: Boolean(service.railway_service_id) });
+ } catch (err) {
+  res.status(err.status || 502).json({ error: err.message, code: err.code || "RAILWAY_API_ERROR" });
+ }
 });
-
-// No fake infrastructure operations: this endpoint stays unavailable until a tested provider adapter exists.
 app.get("/api/integration/status", requireAuth, async (req,res) => {
  if (!railway.configured) return res.json({ configured: false, connected: false, provider: "POMP NET CLOUD", message: "اتصال امن زیرساخت هنوز توسط مدیر تنظیم نشده است." });
  try {
