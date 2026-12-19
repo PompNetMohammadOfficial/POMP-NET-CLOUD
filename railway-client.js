@@ -62,6 +62,22 @@ class RailwayClient {
     return { ...project, environmentId: environments.find(env => env.name === "production")?.id || environments[0]?.id || null };
   }
 
+  async deleteProject(projectId) {
+    await this.request(
+      "mutation PompNetProjectDelete($id: String!) { projectDelete(id: $id) }",
+      { id: projectId }
+    );
+    return { deleted: true };
+  }
+
+  async deleteService(serviceId) {
+    await this.request(
+      "mutation PompNetServiceDelete($id: String!) { serviceDelete(id: $id) }",
+      { id: serviceId }
+    );
+    return { deleted: true };
+  }
+
   async deployService(serviceId, environmentId) {
     if (!environmentId) throw new RailwayApiError("محیط اجرایی پروژه پیدا نشد؛ ساخت Deploy ممکن نیست.", 409, "ENVIRONMENT_NOT_FOUND");
     const data = await this.request(
