@@ -11,6 +11,9 @@ const rateLimit = require("express-rate-limit");
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
+if (process.env.NODE_ENV === "production" && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32)) {
+  throw new Error("SESSION_SECRET must be set to at least 32 characters in production.");
+}
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const db = new Database(path.join(DATA_DIR, "pompnet-cloud.sqlite"));
@@ -49,6 +52,7 @@ app.use(express.json({ limit: "32kb" }));
 app.use(express.urlencoded({ extended: false, limit: "16kb" }));
 app.use(session({
  secret: process.env.SESSION_SECRET || "development-only-change-this-secret",
+ name: "pompnet.sid",
  resave: false,
  saveUninitialized: false,
  store: new SQLiteStore({ db: "sessions.sqlite", dir: DATA_DIR }),
