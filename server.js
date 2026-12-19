@@ -9,6 +9,8 @@ const SQLiteStore = require("connect-sqlite3")(session);
 const Database = require("better-sqlite3");
 const bcrypt = require("bcryptjs");
 const rateLimit = require("express-rate-limit");
+const { RailwayClient } = require("./railway-client");
+const railway = new RailwayClient();
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -46,6 +48,15 @@ CREATE TABLE IF NOT EXISTS services (
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 `);
+for (const column of ["railway_project_id", "railway_environment_id"]) {
+ const columns = db.pragma("table_info(projects)").map(c => c.name);
+ if (!columns.includes(column)) db.exec(`ALTER TABLE projects ADD COLUMN ${column} TEXT`);
+}
+for (const column of ["railway_service_id", "railway_environment_id", "source_repo"]) {
+ const columns = db.pragma("table_info(services)").map(c => c.name);
+ if (!columns.includes(column)) db.exec(`ALTER TABLE services ADD COLUMN ${column} TEXT`);
+}
+
 
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
@@ -75,6 +86,7 @@ function startUserSession(req, res, user, status = 200) {
  req.session.regenerate(err => {
   if (err) return res.status(500).json({ error: "ساخت نشست امن ناموفق بود." });
   req.session.userId = user.id;
+  req.session.userRole = user.role;
   res.status(status).json({ user: publicUser(user) });
  });
 }
@@ -176,10 +188,42 @@ app.delete("/api/services/:id", requireAuth, (req,res) => {
 });
 
 // No fake infrastructure operations: this endpoint stays unavailable until a tested provider adapter exists.
-app.get("/api/integration/status", requireAuth, (req,res) => res.json({
- configured: false, connected: false, provider: null,
- message: "زیرساخت ابری هنوز متصل نشده است؛ هیچ Deploy یا منبعی ساخته نشده."
-}));
+app.get("/api/integration/status", requireAuth, async (req,res) => {
+ if (!railway.configured) return res.json({ configured: false, connected: false, provider: "POMP NET CLOUD", message: "اتصال امن زیرساخت هنوز توسط مدیر تنظیم نشده است." });
+ try {
+  const result = await railway.checkConnection();
+  res.json({ configured: true, connected: result.connected, provider: "POMP NET CLOUD", account: result.account, message: "اتصال API زیرساخت برقرار است." });
+ } catch (err) {
+  res.status(err.status || 502).json({ configured: true, connected: false, provider: "POMP NET CLOUD", message: err.message, code: err.code });
+ }
+});
+app.post("/api/railway/projects", requireAuth, async (req,res) => {
+ if (req.session.userRole !== "owner") return res.status(403).json({ error: "ساخت منابع زیرساخت مشترک فعلاً فقط در اختیار مدیر سامانه است." });
+ const name = clean(req.body.name), description = clean(req.body.description);
+ if (name.length < 2 || name.length > 80) return res.status(400).json({ error: "نام پروژه باید بین ۲ تا ۸۰ حرف باشد." });
+ try {
+  const remote = await railway.createProject(name, description.slice(0,500));
+  const result = db.prepare("INSERT INTO projects(user_id,name,description,railway_project_id) VALUES(?,?,?,?)").run(req.session.userId,name,description.slice(0,500),remote.id);
+  res.status(201).json({ project: db.prepare("SELECT * FROM projects WHERE id=?").get(result.lastInsertRowid), provider: "connected" });
+ } catch (err) {
+  res.status(err.status || 502).json({ error: err.message, code: err.code || "RAILWAY_API_ERROR" });
+ }
+});
+app.post("/api/railway/projects/:id/services", requireAuth, async (req,res) => {
+ if (req.session.userRole !== "owner") return res.status(403).json({ error: "ساخت سرویس زیرساخت مشترک فعلاً فقط در اختیار مدیر سامانه است." });
+ const project = ownedProject(req.session.userId, Number(req.params.id));
+ if (!project || !project.railway_project_id) return res.status(404).json({ error: "پروژه ابری متصل پیدا نشد." });
+ const name = clean(req.body.name), repo = clean(req.body.repo), branch = clean(req.body.branch) || "main";
+ if (name.length < 2 || name.length > 80) return res.status(400).json({ error: "نام سرویس معتبر نیست." });
+ if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) return res.status(400).json({ error: "مخزن باید به شکل owner/repository باشد." });
+ try {
+  const remote = await railway.createGitHubService(project.railway_project_id,name,repo,branch);
+  const result = db.prepare("INSERT INTO services(project_id,name,kind,status,railway_service_id,source_repo) VALUES(?,?,?,?,?,?)").run(project.id,name,"application","deploy_requested",remote.id,repo);
+  res.status(201).json({ service: db.prepare("SELECT * FROM services WHERE id=?").get(result.lastInsertRowid), provider: "connected", message: "درخواست ساخت سرویس به API زیرساخت ارسال شد." });
+ } catch (err) {
+  res.status(err.status || 502).json({ error: err.message, code: err.code || "RAILWAY_API_ERROR" });
+ }
+});
 app.post("/api/deploy/:serviceId", requireAuth, (req,res) => res.status(503).json({
  error: "Deploy هنوز فعال نیست؛ آداپتور زیرساخت واقعی پیاده‌سازی و آزمایش نشده است."
 }));
