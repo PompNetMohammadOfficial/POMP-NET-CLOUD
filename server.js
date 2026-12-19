@@ -203,7 +203,7 @@ app.post("/api/railway/projects", requireAuth, async (req,res) => {
  if (name.length < 2 || name.length > 80) return res.status(400).json({ error: "نام پروژه باید بین ۲ تا ۸۰ حرف باشد." });
  try {
   const remote = await railway.createProject(name, description.slice(0,500));
-  const result = db.prepare("INSERT INTO projects(user_id,name,description,railway_project_id) VALUES(?,?,?,?)").run(req.session.userId,name,description.slice(0,500),remote.id);
+  const result = db.prepare("INSERT INTO projects(user_id,name,description,railway_project_id,railway_environment_id) VALUES(?,?,?,?,?)").run(req.session.userId,name,description.slice(0,500),remote.id,remote.environmentId);
   res.status(201).json({ project: db.prepare("SELECT * FROM projects WHERE id=?").get(result.lastInsertRowid), provider: "connected" });
  } catch (err) {
   res.status(err.status || 502).json({ error: err.message, code: err.code || "RAILWAY_API_ERROR" });
@@ -218,15 +218,22 @@ app.post("/api/railway/projects/:id/services", requireAuth, async (req,res) => {
  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) return res.status(400).json({ error: "مخزن باید به شکل owner/repository باشد." });
  try {
   const remote = await railway.createGitHubService(project.railway_project_id,name,repo,branch);
-  const result = db.prepare("INSERT INTO services(project_id,name,kind,status,railway_service_id,source_repo) VALUES(?,?,?,?,?,?)").run(project.id,name,"application","deploy_requested",remote.id,repo);
+  const result = db.prepare("INSERT INTO services(project_id,name,kind,status,railway_service_id,railway_environment_id,source_repo) VALUES(?,?,?,?,?,?,?)").run(project.id,name,"application","deploy_requested",remote.id,project.railway_environment_id,repo);
   res.status(201).json({ service: db.prepare("SELECT * FROM services WHERE id=?").get(result.lastInsertRowid), provider: "connected", message: "درخواست ساخت سرویس به API زیرساخت ارسال شد." });
  } catch (err) {
   res.status(err.status || 502).json({ error: err.message, code: err.code || "RAILWAY_API_ERROR" });
  }
 });
-app.post("/api/deploy/:serviceId", requireAuth, (req,res) => res.status(503).json({
- error: "Deploy هنوز فعال نیست؛ آداپتور زیرساخت واقعی پیاده‌سازی و آزمایش نشده است."
-}));
+app.post("/api/deploy/:serviceId", requireAuth, async (req,res) => {
+ const service = db.prepare("SELECT s.*,p.user_id,p.railway_project_id,p.railway_environment_id FROM services s JOIN projects p ON p.id=s.project_id WHERE s.id=? AND p.user_id=?").get(Number(req.params.serviceId),req.session.userId);
+ if (!service || !service.railway_service_id) return res.status(404).json({ error: "سرویس متصل به زیرساخت پیدا نشد." });
+ try {
+  const result = await railway.deployService(service.railway_service_id,service.railway_environment_id || service.railway_environment_id);
+  res.status(202).json({ ok: true, deploymentId: result.deploymentId, message: "درخواست Deploy به زیرساخت ارسال شد؛ تکمیل Build و اجرای برنامه باید از وضعیت استقرار تأیید شود." });
+ } catch (err) {
+  res.status(err.status || 502).json({ error: err.message, code: err.code || "RAILWAY_API_ERROR" });
+ }
+});
 
 app.use(express.static(path.join(__dirname,"public")));
 app.get("*", (req,res) => res.sendFile(path.join(__dirname,"public","index.html")));
