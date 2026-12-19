@@ -2,7 +2,7 @@ name: POMP NET CLOUD CI
 
 on:
   push:
-    branches: [main, feature/**]
+    branches: [main, feature/**, railway/**]
   pull_request:
     branches: [main]
 

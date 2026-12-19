@@ -2,23 +2,23 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#070910"><meta name="description" content="POMP NET CLOUD — پنل مدیریت ابری با دسترسی رایگان همیشگی">
+<meta name="theme-color" content="#06070b"><meta name="description" content="POMP NET CLOUD — فضای ابری مستقل برای ساخت و مدیریت پروژه‌های دیجیتال"><meta name="color-scheme" content="dark">
 <title>POMP NET CLOUD</title><link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <div class="ambient a1"></div><div class="ambient a2"></div>
-<header class="topbar"><a class="brand" href="/"><span class="brand-mark">P</span><span><b>POMP NET</b><small>CLOUD PLATFORM</small></span></a><div class="top-actions"><span class="live"><i></i> سیستم آماده</span><button id="logout" class="ghost hidden">خروج</button></div></header>
+<header class="topbar"><a class="brand" href="/"><span class="brand-mark">P</span><span><b>POMP NET</b><small>CLOUD PLATFORM</small></span></a><div class="top-actions"><span class="live"><i></i> POMP NET CLOUD</span><button id="logout" class="ghost hidden">خروج</button></div></header>
 <main>
 <section id="authView" class="auth-layout">
- <div class="hero-copy"><div class="eyebrow"><span></span> CLOUD CONTROL CENTER</div><h1>زیرساختت را<br><em>هوشمندانه</em> مدیریت کن.</h1><p>فضای کاری یکپارچه برای ساخت پروژه و مدیریت سرویس‌ها؛ با هویت مستقل POMP NET.</p><div class="hero-pills"><span>رایگان برای همیشه</span><span>بدون پرداخت و اشتراک</span><span>بدون پلن پولی</span><span>بدون تبلیغات اجباری</span></div></div>
+ <div class="hero-copy"><div class="eyebrow"><span></span> NETWORK · AUTOMATION · DIGITAL ENGINEERING</div><h1>زیرساخت دیجیتال خودت را<br><em>از نو تعریف کن.</em></h1><p>یک فضای ابری مستقل برای ساخت، استقرار و مدیریت پروژه‌ها؛ با تجربه‌ای اختصاصی و هویت بصری POMP NET MOHAMMAD.</p><div class="hero-pills"><span>دسترسی کاربران رایگان</span><span>مدیریت یکپارچه پروژه‌ها</span><span>محیط اختصاصی POMP NET</span></div></div>
  <div class="auth-card"><div class="tabs"><button class="tab active" data-tab="login">ورود</button><button class="tab" data-tab="signup">ساخت حساب</button></div>
  <form id="loginForm"><h2>خوش برگشتی</h2><p>برای ورود به فضای ابری خودت اطلاعات را وارد کن.</p><label>ایمیل<input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label><label>رمز عبور<input name="password" type="password" autocomplete="current-password" required placeholder="حداقل ۱۰ کاراکتر"></label><button class="primary wide">ورود به پنل <span>←</span></button></form>
  <form id="signupForm" class="hidden"><h2>حساب جدید بساز</h2><p>ساخت حساب و استفاده از پنل رایگان است.</p><label>نام نمایشی<input name="name" required minlength="2" placeholder="نام شما"></label><label>ایمیل<input name="email" type="email" required placeholder="you@example.com"></label><label>کد راه‌اندازی مدیر <small>(فقط برای اولین حساب)</small><input name="ownerKey" type="password" autocomplete="off" placeholder="کد را از مدیر سامانه بگیر"></label><label>رمز عبور<input name="password" type="password" required minlength="10" placeholder="حداقل ۱۰ کاراکتر"></label><button class="primary wide">ایجاد حساب رایگان <span>←</span></button></form><div id="authMessage" class="message"></div><div class="secure-note">✦ رمز عبور به‌صورت هش‌شده ذخیره می‌شود.</div></div>
 </section>
 <section id="dashboard" class="hidden">
  <div class="welcome"><div><div class="eyebrow"><span></span> WORKSPACE OVERVIEW</div><h1>داشبورد <em>فضای ابری</em></h1><p id="welcomeText">مدیریت منابع و پروژه‌های شما در یک نگاه.</p></div><button id="newProject" class="primary">＋ پروژه جدید</button></div>
- <div class="stats"><article><span>پروژه‌ها</span><strong id="projectCount">۰</strong><small>فضاهای کاری شما</small></article><article><span>سرویس‌ها</span><strong id="serviceCount">۰</strong><small>سرویس‌های ثبت‌شده، نه اجراشده</small></article><article><span>اتصال زیرساخت</span><strong id="providerStatus">بررسی…</strong><small id="providerHint">اتصال واقعی هنوز فعال نیست.</small></article></div>
- <div class="section-head"><div><h2>پروژه‌های شما</h2><p>فضاهای کاری و رکورد سرویس‌های هر پروژه</p></div><span class="count" id="projectLabel">۰ پروژه</span></div>
+ <div class="stats"><article><span>پروژه‌ها</span><strong id="projectCount">۰</strong><small>فضاهای کاری شما</small></article><article><span>سرویس‌ها</span><strong id="serviceCount">۰</strong><small>سرویس‌های ثبت‌شده در حساب</small></article><article><span>اتصال زیرساخت</span><strong id="providerStatus">بررسی…</strong><small id="providerHint">اتصال واقعی هنوز فعال نیست.</small></article></div>
+ <div class="section-head"><div><h2>پروژه‌های شما</h2><p>پروژه‌ها و سرویس‌های ثبت‌شده در فضای کاری شما</p></div><span class="count" id="projectLabel">۰ پروژه</span></div>
  <div id="projects" class="projects-grid"></div>
  <div class="footnote">POMP NET CLOUD <span>·</span> کدنویسی و توسعه توسط تیم POMP NET MOHAMMAD <br>استفاده از پنل رایگان است؛ اجرای منابع ابری به زیرساخت متصل نیاز دارد.</div>
 </section>
