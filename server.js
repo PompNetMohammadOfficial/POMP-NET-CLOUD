@@ -106,7 +106,7 @@ app.get("/api/me", (req, res) => {
 app.post("/api/auth/signup", authLimiter, async (req, res) => {
  const name = clean(req.body.name), email = clean(req.body.email).toLowerCase(), password = String(req.body.password || "");
  if (name.length < 2 || name.length > 60) return res.status(400).json({ error: "نام باید بین ۲ تا ۶۰ حرف باشد." });
- if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return res.status(400).json({ error: "ایمیل معتبر وارد کنید." });
+ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "ایمیل معتبر وارد کنید." });
  if (password.length < 10 || password.length > 200) return res.status(400).json({ error: "رمز عبور باید حداقل ۱۰ کاراکتر باشد." });
  const hash = await bcrypt.hash(password, 12);
  try {
