@@ -104,12 +104,12 @@ app.get("/api/capabilities", (req, res) => res.json({
  userAccess: "free_forever",
  billing: false,
  payments: false,
- available: ["accounts", "projects", "service_records"],
+ available: ["accounts", "local_project_records", "railway_projects", "github_services", "deployment_requests"],
  providerBacked: {
-  deployments: false, managedDatabases: false, customDomains: false,
-  secrets: false, buildLogs: false, metrics: false, volumes: false
+  projects: Boolean(railway.configured), services: Boolean(railway.configured), deployments: Boolean(railway.configured),
+  managedDatabases: false, customDomains: false, secrets: false, buildLogs: false, metrics: false, volumes: false
  },
- note: "زیرساخت ابری واقعی تا زمان اتصال و آزمایش آداپتور ارائه‌دهنده فعال نیست."
+ note: "پروژه، سرویس GitHub و درخواست Deploy از API سرور استفاده می‌کنند؛ سایر امکانات تا پیاده‌سازی و آزمایش فعال نیستند."
 }));
 app.get("/api/me", (req, res) => {
  if (!req.session.userId) return res.json({ user: null });
