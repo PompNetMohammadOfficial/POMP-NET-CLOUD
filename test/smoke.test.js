@@ -50,7 +50,7 @@ test("POMP NET CLOUD core API and free/no-fake-deploy policy", async () => {
 
     const signup = await request("/api/auth/signup", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "Owner Test", email: "owner@example.test", password: "a-very-long-test-password" })
+      body: JSON.stringify({ name: "Owner Test", email: "owner@example.test", ownerKey: "local-owner-setup-key", password: "a-very-long-test-password" })
     });
     assert.equal(signup.response.status, 201);
     assert.equal(signup.body.user.role, "owner");
