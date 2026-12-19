@@ -62,6 +62,17 @@ class RailwayClient {
     return { ...project, environmentId: environments.find(env => env.name === "production")?.id || environments[0]?.id || null };
   }
 
+  async deployService(serviceId, environmentId) {
+    if (!environmentId) throw new RailwayApiError("محیط اجرایی پروژه پیدا نشد؛ ساخت Deploy ممکن نیست.", 409, "ENVIRONMENT_NOT_FOUND");
+    const data = await this.request(
+      "mutation PompNetDeploy($serviceId: String!, $environmentId: String!) { serviceInstanceDeployV2(serviceId: $serviceId, environmentId: $environmentId) }",
+      { serviceId, environmentId }
+    );
+    const deploymentId = data.serviceInstanceDeployV2;
+    if (!deploymentId) throw new RailwayApiError("سرویس‌دهنده شناسه Deploy برنگرداند.");
+    return { deploymentId };
+  }
+
   async createGitHubService(projectId, name, repo, branch = "main") {
     const data = await this.request(
       "mutation PompNetServiceCreate($input: ServiceCreateInput!) { serviceCreate(input: $input) { id name } }",
