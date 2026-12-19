@@ -1,12 +1,13 @@
 {
   "name": "pomp-net-cloud",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "POMP NET CLOUD control panel",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "test": "node --test"
   },
   "engines": { "node": ">=20" },
   "dependencies": {
