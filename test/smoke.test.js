@@ -48,9 +48,15 @@ test("POMP NET CLOUD core API and free/no-fake-deploy policy", async () => {
     assert.equal(caps.body.billing, false);
     assert.equal(caps.body.payments, false);
 
+    const blockedOwnerSignup = await request("/api/auth/signup", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Bad Owner", email: "bad-owner@example.test", password: "a-very-long-test-password" })
+    });
+    assert.equal(blockedOwnerSignup.response.status, 403);
+
     const signup = await request("/api/auth/signup", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "Owner Test", email: "owner@example.test", password: "a-very-long-test-password" })
+      body: JSON.stringify({ name: "Owner Test", email: "owner@example.test", ownerKey: "local-owner-setup-key", password: "a-very-long-test-password" })
     });
     assert.equal(signup.response.status, 201);
     assert.equal(signup.body.user.role, "owner");
@@ -90,6 +96,18 @@ test("POMP NET CLOUD core API and free/no-fake-deploy policy", async () => {
     const projectsAfterLogin = await request("/api/projects");
     assert.equal(projectsAfterLogin.response.status, 200);
     assert.equal(projectsAfterLogin.body.projects.length, 1);
+
+    const memberSignup = await request("/api/auth/signup", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Member Test", email: "member@example.test", password: "another-long-test-password" })
+    });
+    assert.equal(memberSignup.response.status, 201);
+    assert.equal(memberSignup.body.user.role, "member");
+    const memberProjects = await request("/api/projects");
+    assert.equal(memberProjects.response.status, 200);
+    assert.equal(memberProjects.body.projects.length, 0);
+    const crossAccountDelete = await request(`/api/projects/${projectId}`, { method: "DELETE" });
+    assert.equal(crossAccountDelete.response.status, 404);
   } finally {
     child.kill("SIGTERM");
     await new Promise(resolve => child.once("exit", resolve));

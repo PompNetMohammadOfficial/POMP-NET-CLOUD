@@ -1,5 +1,6 @@
 require("dotenv").config();
 const path = require("path");
+const crypto = require("crypto");
 const fs = require("fs");
 const express = require("express");
 const helmet = require("helmet");
@@ -112,12 +113,20 @@ app.post("/api/auth/signup", authLimiter, async (req, res) => {
  try {
   const createUser = db.transaction(() => {
    const count = db.prepare("SELECT COUNT(*) AS n FROM users").get().n;
+   if (count === 0) {
+    const expected = process.env.OWNER_BOOTSTRAP_KEY || (process.env.NODE_ENV !== "production" ? "local-owner-setup-key" : "");
+    const provided = String(req.body.ownerKey || "");
+    const providedBytes = Buffer.from(provided), expectedBytes = Buffer.from(expected);
+    const valid = expected && providedBytes.length === expectedBytes.length && crypto.timingSafeEqual(providedBytes, expectedBytes);
+    if (!valid) throw Object.assign(new Error("برای ساخت اولین حساب مدیر، کد راه‌اندازی معتبر لازم است."), { code: "OWNER_BOOTSTRAP_REQUIRED" });
+   }
    const info = db.prepare("INSERT INTO users(name,email,password_hash,role) VALUES(?,?,?,?)").run(name,email,hash,count === 0 ? "owner" : "member");
    return db.prepare("SELECT * FROM users WHERE id=?").get(Number(info.lastInsertRowid));
   });
   const user = createUser.immediate();
   startUserSession(req, res, user, 201);
  } catch (err) {
+  if (err.code === "OWNER_BOOTSTRAP_REQUIRED") return res.status(403).json({ error: err.message });
   if (String(err.code || "").includes("SQLITE_CONSTRAINT")) return res.status(409).json({ error: "این ایمیل قبلاً ثبت شده است." });
   throw err;
  }

@@ -10,7 +10,7 @@ An independent, Persian-first cloud control panel with its own POMP NET identity
 ## Implemented in this version
 - Account registration and login with bcrypt password hashing
 - Server-side sessions persisted in SQLite
-- First account becomes workspace owner (bootstrap model; restrict public signup before production launch)
+- First account requires a separate owner bootstrap key; later accounts are regular members
 - Create and delete projects
 - Add and remove application, database, worker and storage service records
 - Authenticated API, ownership checks, rate-limited authentication
@@ -31,12 +31,13 @@ npm start
 
 Open `http://localhost:3000`.
 
-Set a random `SESSION_SECRET` of at least 32 characters before production. Set `DATA_DIR` to a persistent disk path (for example `/data`) so the database and sessions survive restarts.
+Set a random `SESSION_SECRET` of at least 32 characters and a separate strong `OWNER_BOOTSTRAP_KEY` before production. The first account must submit that bootstrap key to become owner; do not share it. Set `DATA_DIR` to a persistent disk path (for example `/data`) so the database and sessions survive restarts.
 
 ## Container deployment
 Build with the included Dockerfile. Mount a persistent volume at `/data` and set:
 - `NODE_ENV=production`
 - `SESSION_SECRET` to a strong random secret
+- `OWNER_BOOTSTRAP_KEY` to a separate strong random secret
 - `DATA_DIR=/data`
 
 ## Checks
@@ -44,4 +45,4 @@ Build with the included Dockerfile. Mount a persistent volume at `/data` and set
 - GitHub Actions runs the test suite on pushes and pull requests.
 
 ## Production warning
-This is a tested-foundation target, not a complete cloud infrastructure provider. Do not expose public signup as a production multi-tenant service until owner bootstrap, email verification, password reset, CSRF protections, abuse controls, backups, and a provider integration have been completed and security-reviewed.
+This is a tested-foundation target, not a complete cloud infrastructure provider. Do not expose public signup as a production multi-tenant service until email verification, password reset, CSRF protections, abuse controls, backups, and a provider integration have been completed and security-reviewed.
