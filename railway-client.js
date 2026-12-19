@@ -56,7 +56,7 @@ class RailwayClient {
       { input: { name, ...(description ? { description } : {}) } }
     );
     if (!data.projectCreate?.id) throw new RailwayApiError("سرویس‌دهنده شناسه پروژه برنگرداند.");
-    return data.projectCreate;
+    const project = data.projectCreate;\n    const envData = await this.request("query PompNetProjectEnvironments($id: String!) { project(id: $id) { environments { edges { node { id name } } } } }", { id: project.id });\n    const environments = envData.project?.environments?.edges?.map(edge => edge.node) || [];\n    return { ...project, environmentId: environments.find(env => env.name === "production")?.id || environments[0]?.id || null };
   }
 
   async createGitHubService(projectId, name, repo, branch = "main") {
