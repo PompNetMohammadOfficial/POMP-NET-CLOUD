@@ -75,6 +75,7 @@ function startUserSession(req, res, user, status = 200) {
   if (err) return res.status(500).json({ error: "ساخت نشست امن ناموفق بود." });
   req.session.userId = user.id;
   res.status(status).json({ user: publicUser(user) });
+ });
 }
 
 app.get("/api/health", (req, res) => {
