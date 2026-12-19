@@ -1,6 +1,6 @@
 # POMP NET CLOUD
 
-A standalone, Persian-first cloud control panel branded as **POMP NET CLOUD**.
+A standalone, Persian-first cloud control panel branded as **POMP NET CLOUD**. The platform is intended to remain free for its users: no paid plans, subscriptions, checkout or billing features.
 
 ## Working in this first version
 - Account registration and login with bcrypt password hashing
