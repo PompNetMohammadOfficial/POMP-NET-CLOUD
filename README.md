@@ -36,4 +36,8 @@ The integration status endpoint is scaffolded. Actual infrastructure operations 
 `GET /api/health`
 
 ## Scope and next engineering stages
-This is a functional foundation, not a complete cloud infrastructure provider yet. Build pipelines, live deployments, managed databases, domains, secrets management, logs, metrics, billing, external OAuth connections and multi-tenant administration still need provider integrations, testing and a security review.
+This is a functional foundation, not a complete cloud infrastructure provider yet. Build pipelines, live deployments, managed databases, domains, secrets management, logs, metrics, external OAuth connections and multi-tenant administration still need provider integrations, testing and a security review.
+
+
+## Permanent free-use policy
+POMP NET CLOUD will not charge its users. There are no paid tiers, subscriptions, payment checkout or billing module. This does not make third-party infrastructure free: hosting, compute, databases, domains and provider API usage may still incur costs for the platform operator, depending on the selected infrastructure provider.
